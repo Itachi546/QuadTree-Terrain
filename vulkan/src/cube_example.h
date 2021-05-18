@@ -52,12 +52,14 @@ public:
 		scene->set_camera(camera);
 	}
 
-	void render() override
+	void update(float dt) override
 	{
-		float dt = m_window->get_frame_time();
 		handle_input(dt);
 		scene->update(m_context, dt);
+	}
 
+	void render() override
+	{
 		m_context->begin();
 		scene->prepass(m_context);
 
