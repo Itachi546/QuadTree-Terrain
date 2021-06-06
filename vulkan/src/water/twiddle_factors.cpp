@@ -1,4 +1,4 @@
-#include "butterfly_texture.h"
+#include "twiddle_factors.h"
 #include "renderer/pipeline.h"
 #include "renderer/texture.h"
 #include "renderer/buffer.h"
@@ -7,11 +7,11 @@
 #include "renderer/device.h"
 #include "renderer/shaderbinding.h"
 
-ButterflyTexture::ButterflyTexture(Context* context, uint32_t N)
+TwiddleFactors::TwiddleFactors(Context* context, uint32_t N)
 {
 	// Setup pipeline
 	{
-		std::string code = load_file("spirv/butterfly.comp.spv");
+		std::string code = load_file("spirv/twiddleFactors.comp.spv");
 		PipelineDescription desc = {};
 		ShaderDescription shader = { ShaderStage::Compute, code, static_cast<uint32_t>(code.size()) };
 		desc.shaderStageCount = 1;
@@ -29,7 +29,7 @@ ButterflyTexture::ButterflyTexture(Context* context, uint32_t N)
 		samplerDesc.minFilter = samplerDesc.magFilter = TextureFilter::Nearest;
 		desc.sampler = &samplerDesc;
 
-		m_butterflyTexture = Device::create_texture(desc);
+		m_twiddleTexture = Device::create_texture(desc);
 	}
 
 
@@ -76,7 +76,7 @@ ButterflyTexture::ButterflyTexture(Context* context, uint32_t N)
 	}
 
 	bindings = Device::create_shader_bindings();
-	bindings->set_storage_image(m_butterflyTexture, 0);
+	bindings->set_storage_image(m_twiddleTexture, 0);
 	bindings->set_buffer(indicesBuffer, 1);
 
 	//create_butterfly_texture(context, pipeline, bindings, N);
@@ -86,29 +86,25 @@ ButterflyTexture::ButterflyTexture(Context* context, uint32_t N)
 	//Device::destroy_pipeline(pipeline);
 }
 
-void ButterflyTexture::create_butterfly_texture(Context* context)
+void TwiddleFactors::create_twiddle_texture(Context* context)
 {
-	create_butterfly_texture(context, pipeline, bindings, 256);
+	create_twiddle_texture(context, pipeline, bindings, 256);
 }
 
-void ButterflyTexture::destroy()
+void TwiddleFactors::destroy()
 {
 	Device::destroy_buffer(indicesBuffer);
 	Device::destroy_shader_bindings(bindings);
 	Device::destroy_pipeline(pipeline);
-	Device::destroy_texture(m_butterflyTexture);
+	Device::destroy_texture(m_twiddleTexture);
 }
 
-void ButterflyTexture::create_butterfly_texture(Context* context, Pipeline* pipeline, ShaderBindings* bindings, uint32_t N)
+void TwiddleFactors::create_twiddle_texture(Context* context, Pipeline* pipeline, ShaderBindings* bindings, uint32_t N)
 {
-	
 	context->begin_compute();
-	context->transition_layout_for_compute_read(&m_butterflyTexture, 1);
+	context->transition_layout_for_compute_read(&m_twiddleTexture, 1);
 	context->set_pipeline(pipeline);
 	context->set_shader_bindings(&bindings, 1);
-	context->dispatch_compute(8, 16, 1);
-
-	// temp
-	context->transition_layout_for_shader_read(&m_butterflyTexture, 1);
+	context->dispatch_compute(static_cast<int>(std::log2(N)), N / 16, 1);
 	context->end_compute();
 }
