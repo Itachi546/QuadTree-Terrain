@@ -13,6 +13,7 @@ layout(push_constant) uniform block
    mat4 u_invProjection;
    mat4 u_invView;
    vec4 cameraPosition;
+   vec4 lightDir;
 };
 
 layout(binding = 0) uniform sampler2D u_transmittance;
@@ -29,12 +30,14 @@ layout(binding = 1) uniform AtmosphereParams
   int TRANSMITTANCE_TEXTURE_DIM;
 };
 
-#define SunColor              vec3(1.0, 1.0, 1.0)
+
+
+#define SunColor              vec3(1.28, 1.20, 0.99)
 #define SunIntensity          13.61839144264511
-#define SunDiskMultiplier     10.0
+#define SunDiskMultiplier     5.0
 #define SUN_DISTANCE          1.496e11
 #define SUN_RADIUS            6.9551e8
-const vec3 sunDir = normalize(vec3(0.0, -0.3, 1.0));
+vec3 sunDir = normalize(lightDir.xyz);
 
 float intersectSphere(vec3 r0, vec3 rd, vec4 sph)
 {
@@ -58,7 +61,7 @@ float intersectSphere(vec3 r0, vec3 rd, vec4 sph)
 vec3 calculate_sun_disk(vec3 r0, vec3 rd)
 {
     float threshold = asin(SUN_RADIUS / SUN_DISTANCE);
-    float angle = acos(dot(rd, -sunDir));
+    float angle = acos(dot(rd, sunDir));
     if(angle <= threshold * SunDiskMultiplier)
     {
         return SunIntensity * SunColor;
@@ -92,17 +95,8 @@ float phaseM(float t)
     return num / denom;
 }
 
-vec4 get_optical_depth(vec3 p, vec3 rd)
-{
-    float height01 = length(p) - EARTH_RADIUS;
-    float theta = 1 - (dot(normalize(p), rd) * .5 + .5);
-    return texture(u_transmittance, vec2(theta, height01));
-}
-
-
-
 #define NUM_STEPS_LIGHT 16
-vec2 light_march(vec3 r0, vec3 rd)
+vec2 get_optical_depth_light(vec3 r0, vec3 rd)
 {
     float t = intersectSphere(r0, rd, vec4(0.0f, 0.0f, 0.0f, ATMOSPHERE_RADIUS));
     float stepSize = t / float(NUM_STEPS_LIGHT);
@@ -138,7 +132,7 @@ vec3 calculate_scattering(vec3 r0, vec3 rd)
     vec3 scatteringR = vec3(0.0f);
     vec3 scatteringM = vec3(0.0f);
 
-    float cosTheta = max(dot(rd, -sunDir), 0.0);
+    float cosTheta = max(dot(rd, sunDir), 0.0);
     vec3 p = r0 + EPSILON * rd;
     vec3 pInc = rd * stepSize;
     for(int i = 0; i < NUM_STEPS; ++i)
@@ -152,18 +146,18 @@ vec3 calculate_scattering(vec3 r0, vec3 rd)
        opticalDepthR += hr;
        opticalDepthM += hm;
 
-       vec2 opticalDepthL = light_march(p, -sunDir);
+       vec2 opticalDepthL = get_optical_depth_light(p, sunDir);
 
-       vec3 rayleighScattering = (opticalDepthR + opticalDepthL.y) * BetaR;
-       vec3 mieScattering = (opticalDepthM + opticalDepthL.y) * BetaM;
-       scatteringR += exp(-rayleighScattering) * hr;
-       scatteringM += exp(-mieScattering) * hm;
+       vec3 tau = (opticalDepthR + opticalDepthL.x) * BetaR + 1.1f * (opticalDepthM + opticalDepthL.y) * BetaM;
+       vec3 attenuation = exp(-tau);
+       scatteringR += attenuation * hr;
+       scatteringM += attenuation * hm;
        p += pInc;
     }
    
    vec3 T = exp(-opticalDepthR * BetaR) + exp(-opticalDepthM * BetaM);
    vec3 L = calculate_sun_disk(r0, rd) * T;
-   return L + (scatteringR * phaseR(cosTheta) * BetaR + 0.2f * scatteringM * phaseM(cosTheta) * BetaM) * SunIntensity;
+   return L + (scatteringR * phaseR(cosTheta) * BetaR + scatteringM * phaseM(cosTheta) * BetaM) * SunIntensity;
 }
 
 
