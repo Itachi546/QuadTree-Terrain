@@ -218,8 +218,9 @@ vec3 calculate_scattering_baked(vec3 r0, vec3 rd)
        p += pInc;
     }
    vec3 T = exp(-opticalDepth.x * BetaR) + exp(-opticalDepth.y * BetaM);
-   vec3 L = calculate_sun_disk(r0, rd) * T;
-   return L + (scatteringR * phaseR(cosTheta) * BetaR + scatteringM * phaseM(cosTheta) * BetaM) * SunIntensity;
+   //vec3 L = calculate_sun_disk(r0, rd) * T;
+   return (scatteringR * phaseR(cosTheta) * BetaR + scatteringM * phaseM(cosTheta) * BetaM) * SunIntensity;
+   //return L	+ (scatteringR * phaseR(cosTheta) *	BetaR +	scatteringM	* phaseM(cosTheta) * BetaM)	* SunIntensity;
 }
 
 
